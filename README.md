@@ -12,7 +12,7 @@ JDCloud AX1800（RE-SS-01 / RE-CS-02）的 OpenWrt 自动编译项目：Qualcomm
 | 内核 | 6.12（6.12.118） |
 | NSS 固件 | 12.5（12.5-210-MP；可选 12.2） |
 | 目标平台 | qualcommax / ipq60xx（DSA） |
-| LuCI | Argon 默认主题，简体中文默认 |
+| LuCI | Argon 默认主题，语言跟随浏览器（简体中文可用） |
 
 | Feed | 分支 | 版本 |
 | --- | --- | --- |
@@ -107,7 +107,7 @@ RE-SS-01 和 RE-CS-02 是不同硬件，固件不可互刷。
 
 - 基础树和 NSS feed 是 pinned 的：改 `feeds.conf` 的 nss_packages 或 `base_ref` 前请确认新 commit 的 NSS 栈没有回归。其他 feed 不 pin，每次构建取分支最新。
 - 插件和软件每次构建自动用最新版：Argon、Athena LED（都从 master 取）、代理核心（DIY 从最新 release 取）每次构建都拉最新。
-- LuCI 语言是简体中文（默认）：`CONFIG_LUCI_LANG_zh_Hans` 已选，首次开机由 `99-luci-lang` 设为默认。
+- LuCI 语言：简体中文已安装，默认跟随浏览器（auto）。
 - NSS 固件版本是单选：12.5 和 12.2 只能选一个；12.5 不支持 NSS MESH。
 - q6_region 不要低于 54 MB（WiFi 会起不来）；RE-SS-01 用 64 MB，RE-CS-02 不走这条 DTS，不要动。
 - RE-CS-02 的无线配置（PCIe 路径、HE160）是从 DTS 推导的，未上机验证；Athena 上 WiFi 不起来时先删静态无线文件，让系统自动检测生成配置，再从 `/etc/board.json` 查真实路径。

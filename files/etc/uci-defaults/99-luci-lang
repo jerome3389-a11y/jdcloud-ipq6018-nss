@@ -1,9 +1,0 @@
-#!/bin/sh
-# LuCI default language: Simplified Chinese.
-# Runs after 99-default-settings (alphabetical order), which sets
-# luci.main.lang to 'auto' (browser detection); this overrides it
-# to zh_Hans. The uci-defaults mechanism removes this file after
-# the first boot.
-uci set luci.main.lang='zh_Hans'
-uci commit luci
-exit 0
