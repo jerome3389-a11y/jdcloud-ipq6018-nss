@@ -41,7 +41,7 @@ on:
       base_ref:
         description: "LiBwrt/LibWrt 25.12-nss commit to build from (default = pinned commit; only override for testing)"
         required: false
-        default: "96a0ec8a427909c4d9ef112641b36bcc0728fa43"
+        default: "4923bfe4d1a6f62966b476d1441fe1c781f6e26e"
         type: string
 
 permissions:

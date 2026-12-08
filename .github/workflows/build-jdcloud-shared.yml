@@ -5,6 +5,16 @@
 # workflow; adapted for LiBwrt/LibWrt 25.12-nss + qualcommax/ipq60xx
 # + eMMC (factory.bin + sysupgrade.bin, NOT factory.ubi).
 #
+# Base is LibWrt 25.12-nss (kernel 6.12) — the 6.18 move was ruled out
+# 2026-12-08: kuncy7's 6.18 tree has no NSS driver for ipq60xx
+# (qca-nss-drv restricted to ipq50xx/ipq806x; the qca-ppe-nss shim's
+# qca_edma dp hooks were removed), and the only 6.18 NSS route is the
+# archived Julius edma-nss stack (frozen Oct 2026, unmaintained).
+# Per component the strongest is used (2026-12-08): latest base pin,
+# latest laipeng NSS feed, latest immortalwrt packages/luci, latest
+# openwrt routing/telephony/video; sqm-scripts-nss stays qosmio
+# (kuncy7's newer script targets the EDMA/ipq50xx stack).
+#
 # Pipeline: clone pinned base -> pin feeds -> cache -> feeds
 # update/install -> DIY (q6_region + Argon + Athena LED) -> record
 # third-party sources -> apply device config + defconfig guard ->
@@ -42,7 +52,7 @@ on:
       base_ref:
         description: "LiBwrt/LibWrt 25.12-nss commit to build from"
         required: false
-        default: "96a0ec8a427909c4d9ef112641b36bcc0728fa43"
+        default: "4923bfe4d1a6f62966b476d1441fe1c781f6e26e"
         type: string
 
 permissions:

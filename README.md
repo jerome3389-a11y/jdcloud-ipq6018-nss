@@ -8,21 +8,21 @@ JDCloud AX1800（RE-SS-01 / RE-CS-02）的 OpenWrt 自动编译项目：最强�
 
 | 组件 | 版本 |
 | --- | --- |
-| 基础树 | LiBwrt/LibWrt `25.12-nss` @ `96a0ec8a`（2026-10-31，pinned） |
-| 内核 | 6.12（6.12.112） |
+| 基础树 | LiBwrt/LibWrt `25.12-nss` @ `4923bfe4`（2026-12-05，pinned） |
+| 内核 | 6.12（6.12.118） |
 | NSS 固件 | 12.5（12.5-210-MP；可选 12.2） |
 | 目标平台 | qualcommax / ipq60xx（DSA） |
 | LuCI | Argon 默认主题 |
 
 | Feed | 分支 | Pinned commit |
 | --- | --- | --- |
-| nss_packages（laipeng668/nss-packages） | NSS-LibWrt | `c425674d` |
+| nss_packages（laipeng668/nss-packages） | NSS-LibWrt | `6c11e733` |
 | sqm_scripts_nss（qosmio/sqm-scripts-nss） | main | `4b4ed863`（2024-05-12，stale） |
-| packages（immortalwrt/packages） | openwrt-25.12 | `fa25995d` |
-| luci（immortalwrt/luci） | openwrt-25.12 | `c38e5665` |
-| routing（openwrt/routing） | openwrt-25.12 | `48c80803` |
-| telephony（openwrt/telephony） | openwrt-25.12 | `c58ec5a6` |
-| video（openwrt/video） | openwrt-25.12 | `094bf58d` |
+| packages（immortalwrt/packages） | openwrt-25.12 | `0331ea84` |
+| luci（immortalwrt/luci） | openwrt-25.12 | `f510ed8f` |
+| routing（openwrt/routing） | openwrt-25.12 | `ea8633da` |
+| telephony（openwrt/telephony） | openwrt-25.12 | `06feffc2` |
+| video（openwrt/video） | openwrt-25.12 | `4616bdc1` |
 
 ## NSS
 
@@ -105,7 +105,7 @@ NSS 栈来自基础树的 qualcommax 默认包（不是本项目额外加的）�
 | --- | --- | --- |
 | device | `all` / `re-ss-01` / `re-cs-02` | `all`（两个设备同一 run、同一 HEAD 并行编） |
 | firmware | `12.5` / `12.2` | `12.5` |
-| base_ref | LiBwrt 25.12-nss commit | `96a0ec8a`（pinned） |
+| base_ref | LiBwrt 25.12-nss commit | `4923bfe4`（pinned） |
 
 每次构建发布一个 draft → 校验 digest → publish 的 release，含 `factory.bin` + `sysupgrade.bin` 两个镜像；构建证据（config.buildinfo、feeds.buildinfo、full.config、third-party-sources.txt、sha256sums.txt）随 workflow artifact 保存 90 天。
 
