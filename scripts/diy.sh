@@ -9,27 +9,24 @@
 #   3. Fetch the Athena LED app (latest master — user decision
 #      2026-11-06: all plugins/software use the latest version on
 #      every build; recorded in third-party-sources.txt).
-#   4. sing-box latest release (user decision 2026-11-06): the
-#      pinned packages feed lags (1.12.25), so resolve the latest
-#      SagerNet release on every build and rewrite the feed
-#      package's PKG_VERSION + PKG_HASH in place; recorded in
-#      third-party-sources.txt via SINGBOX_VERSION.
+#   4. Proxy core latest release (user decision 2026-11-06): the
+#      packages feed lags, so resolve the latest release on every
+#      build and rewrite the feed package's PKG_VERSION + PKG_HASH
+#      in place; recorded in third-party-sources.txt.
 #   5. Fork sysctl tunings (min_free_kbytes / swappiness /
 #      netdev_max_backlog / printk) on the tree's sysctl.conf.
 #   6. Fork rc.local additions (LRU_GEN enable + noatime remount).
 #
 # Standing rule (user decision 2026-11-06): ALL plugins and
 # software use the LATEST version on every build, automatically.
-# That is why Argon, Athena LED and sing-box are all
+# That is why Argon, Athena LED and the proxy core are all
 # fetched at their latest on every build (master / latest release),
-# never a pinned commit. The base tree and the feeds stay PINNED
-# (reproducible core); only the plugins/software float to latest.
+# never a pinned commit. The base tree and the NSS feed stay PINNED
+# (reproducible core); the other feeds float to their branch HEAD
+# on every build (user decision 2026-12-08).
 #
-# PassWall was tried (user decision 2026-11-06 "Passwall试试") and
-# REMOVED by user decision 2026-11-08 ("不要passwall了"): the user
-# runs sing-box directly from the command line and loads his own
-# config; no LuCI proxy manager is installed, so nothing here
-# fetches it.
+# The proxy is managed in LuCI (homeproxy, from the luci feed);
+# no PassWall.
 #
 # What it deliberately does NOT do (project features left out — see the
 # parity table and the notes at the end of this script): no LAN IP /
@@ -37,7 +34,7 @@
 # no LuCI "Built by" injection, no log/cpufreq forcing (the target
 # files do not exist in the pinned tree — see §8), no CPU voltage
 # change, no GCC 13 pin, no MULTI_PROFILE, no sbwml golang fetch
-# (the pinned feed's Go 1.26 already satisfies sing-box — see §4).
+# (the packages feed's Go already satisfies the proxy core — see §4).
 #
 # Helpers fetch_source / replace_checked are this project's own
 # (verified clone + marker check + resolved-commit recording;
@@ -164,18 +161,18 @@ fetch_source https://github.com/jerrykuku/luci-app-argon-config package/luci-app
 fetch_source https://github.com/NONGFAH/luci-app-athena-led package/luci-app-athena-led Makefile main ATHENA_LED_COMMIT
 chmod +x package/luci-app-athena-led/root/etc/init.d/athena_led package/luci-app-athena-led/root/usr/sbin/athena-led
 
-# --- 4. sing-box latest release (user decision 2026-11-06) ---
-# sing-box comes from the pinned packages feed (net/sing-box), whose
-# version lags (1.12.25 at the pinned feed commit; the feed tip is
-# still 1.12.25, so a feed-pin bump does NOT help). The user ordered
-# all plugins/software to use the latest version on every build, so
-# this step resolves the latest SagerNet release on every build (via
-# the /releases/latest redirect — a plain web request, no API and no
-# rate limit) and rewrites the feed package's PKG_VERSION + PKG_HASH
-# in place. The build then downloads that exact tarball via the
-# package's own PKG_SOURCE_URL and verifies it against the new hash.
-# The feed's Go (1.26/1.27 available) satisfies sing-box 1.14.4's
-# go.mod requirement (go 1.25.5), so no golang fetch is needed.
+# --- 4. Proxy core latest release (user decision 2026-11-06) ---
+# The proxy core comes from the packages feed (net/sing-box), whose
+# version lags (1.12.25 at the feed tip, while the latest release is
+# newer). The user ordered all plugins/software to use the latest
+# version on every build, so this step resolves the latest release
+# on every build (via the /releases/latest redirect — a plain web
+# request, no API and no rate limit) and rewrites the feed package's
+# PKG_VERSION + PKG_HASH in place. The build then downloads that
+# exact tarball via the package's own PKG_SOURCE_URL and verifies it
+# against the new hash.
+# The feed's Go satisfies the core's go.mod requirement, so no
+# golang fetch is needed.
 # Fails loudly if the latest version cannot be resolved, the tarball
 # cannot be downloaded/hashed, or the Makefile update does not take
 # effect. The resolved version is recorded in third-party-sources.txt

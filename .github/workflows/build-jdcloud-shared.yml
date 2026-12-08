@@ -256,20 +256,20 @@ jobs:
           set -Eeuo pipefail
           cd openwrt
           # Ledger of every third-party source fetched by the DIY script
-          # (Argon, Athena LED and HomeProxy are unpinned master;
-          # sing-box is the latest SagerNet release — the file goes
-          # into the workflow artifact with the build evidence). This
-          # MUST be a separate step from the DIY step: diy.sh records
-          # the resolved commits via $GITHUB_ENV, which only becomes
-          # visible to LATER steps — reading them in the same step
-          # fails with "unbound variable" under set -u.
-          # Do not merge this back into the DIY step.
+          # (Argon and Athena LED are unpinned master; the proxy core
+          # is the latest release — the file goes into the workflow
+          # artifact with the build evidence). This MUST be a separate
+          # step from the DIY step: diy.sh records the resolved commits
+          # via $GITHUB_ENV, which only becomes visible to LATER steps
+          # — reading them in the same step fails with "unbound
+          # variable" under set -u. Do not merge this back into the
+          # DIY step.
           {
             echo "LiBwrt/LibWrt 25.12-nss @ ${BASE_COMMIT}"
             echo "luci-theme-argon master @ ${ARGON_THEME_COMMIT}"
             echo "luci-app-argon-config master @ ${ARGON_CONFIG_COMMIT}"
             echo "luci-app-athena-led main @ ${ATHENA_LED_COMMIT}"
-            echo "sing-box latest release @ ${SINGBOX_VERSION}"
+            echo "proxy core latest release @ ${SINGBOX_VERSION}"
           } > third-party-sources.txt
 
       - name: Install custom devices
@@ -331,13 +331,12 @@ jobs:
                      NSS_DRV_WIFIOFFLOAD_ENABLE PACKAGE_MAC80211_NSS_SUPPORT; do
             grep -q "^CONFIG_${sym}=y$" .config || { echo "::error::NSS DEFAULT MISSING: $sym"; missing=1; }
           done
-          # --- Project-features check: sing-box + apps + tools ---
+          # --- Project-features check: proxy core + apps + tools ---
           # (These are also covered by the fragment-survival loop above
           # — this named list makes a project-feature drop report itself
           # instead of hiding inside a generic CONFIG DROPPED line.)
-          # PassWall was removed 2026-11-08 (user decision); sing-box
-          # is run directly from the command line, no LuCI manager.
-          for sym in ca-certificates sing-box \
+          # The proxy is managed in LuCI (homeproxy); no PassWall.
+          for sym in ca-certificates sing-box luci-app-homeproxy \
                      kmod-tun kmod-inet-diag kmod-nft-tproxy kmod-nft-socket ip-full libcap-bin \
                      luci-app-ttyd openssh-sftp-server luci-app-arpbind \
                      luci-app-usb-printer; do
@@ -497,7 +496,7 @@ jobs:
             Images: `factory.bin` (first install) + `sysupgrade.bin` (upgrade from a running OpenWrt build).
             Flashing: see the README's 刷机与首次开机 section. **Do NOT flash the other device's image — RE-SS-01 and RE-CS-02 are different hardware.**
 
-            Defaults: WiFi unconfigured; root password `password` (change after flashing); LAN 192.168.1.1; hostname LibWrt. sing-box installed, unconfigured — run it from the command line with your own config (SFTP is available for uploading the config file).
+            Defaults: WiFi unconfigured; root password `password` (change after flashing); LAN 192.168.1.1; hostname LibWrt. Proxy core installed, unconfigured — manage it in LuCI (homeproxy).
           artifacts: "artifact/${{ env.DEVICE }}-squashfs-factory.bin,artifact/${{ env.DEVICE }}-squashfs-sysupgrade.bin"
           draft: true
           allowUpdates: false

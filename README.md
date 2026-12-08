@@ -14,15 +14,15 @@ JDCloud AX1800（RE-SS-01 / RE-CS-02）的 OpenWrt 自动编译项目：最强�
 | 目标平台 | qualcommax / ipq60xx（DSA） |
 | LuCI | Argon 默认主题 |
 
-| Feed | 分支 | Pinned commit |
+| Feed | 分支 | 版本 |
 | --- | --- | --- |
-| nss_packages（laipeng668/nss-packages） | NSS-LibWrt | `6c11e733` |
-| sqm_scripts_nss（qosmio/sqm-scripts-nss） | main | `4b4ed863`（2024-05-12，stale） |
-| packages（immortalwrt/packages） | openwrt-25.12 | `0331ea84` |
-| luci（immortalwrt/luci） | openwrt-25.12 | `f510ed8f` |
-| routing（openwrt/routing） | openwrt-25.12 | `ea8633da` |
-| telephony（openwrt/telephony） | openwrt-25.12 | `06feffc2` |
-| video（openwrt/video） | openwrt-25.12 | `4616bdc1` |
+| nss_packages（laipeng668/nss-packages） | NSS-LibWrt | `6c11e733`（pinned，核心驱动 feed） |
+| sqm_scripts_nss（qosmio/sqm-scripts-nss） | main | 每次构建取最新 |
+| packages（immortalwrt/packages） | openwrt-25.12 | 每次构建取最新 |
+| luci（immortalwrt/luci） | openwrt-25.12 | 每次构建取最新 |
+| routing（openwrt/routing） | master | 每次构建取最新 |
+| telephony（openwrt/telephony） | master | 每次构建取最新 |
+| video（openwrt/video） | master | 每次构建取最新 |
 
 ## NSS
 
@@ -55,7 +55,7 @@ NSS 栈来自基础树的 qualcommax 默认包（不是本项目额外加的）�
 | 802.11r（FT） | 支持 | 默认关闭 | — |
 | 802.11s（MESH） | 不支持 NSS 卸载（固件 12.5，见下文） | 默认关闭 | — |
 | SQM（NSS nssfq_codel） | 支持 | 默认关闭 | — |
-| sing-box（命令行） | 支持 | 已安装，未配置（用户用命令行运行 `sing-box run -c <配置文件>`，自行加载配置；无 LuCI 管理界面，PassWall 已于 2026-11-08 移除） | 未测试 |
+| 代理 | 支持 | 已安装，未配置（LuCI 里管理） | 未测试 |
 | TTYD 网页终端 | 支持 | 已安装（在 LuCI 里打开） | — |
 | SFTP 服务端 | 支持 | 随 SSH 提供 | — |
 | ARP 绑定 / USB 打印机 | 支持 | 已安装（在 LuCI 里配置） | — |
@@ -113,8 +113,8 @@ NSS 栈来自基础树的 qualcommax 默认包（不是本项目额外加的）�
 
 ## 给 fork 者的建议与注意事项
 
-- 基础树和 feeds 全部 pinned：改 `feeds.conf` 或 `base_ref` 前请确认新 commit 的 NSS 栈没有回归。
-- 插件和软件每次构建自动用最新版（2026-11-06 起的规则）：sing-box（DIY 从 SagerNet 最新 release 取）、Argon、Athena LED（都从 master 取）每次构建都拉最新；基础树和 feeds 保持 pinned，只有插件/软件浮动到最新版。PassWall 已于 2026-11-08 移除（用户直接用命令行运行 sing-box）。
+- 基础树和 NSS feed 是 pinned 的：改 `feeds.conf` 的 nss_packages 或 `base_ref` 前请确认新 commit 的 NSS 栈没有回归。其他 feed 不 pin，每次构建取分支最新。
+- 插件和软件每次构建自动用最新版（2026-11-06 起的规则）：Argon、Athena LED（都从 master 取）、代理核心（DIY 从最新 release 取）每次构建都拉最新。
 - LuCI 语言是英文（`# CONFIG_LUCI_LANG_zh_Hans is not set`）：英文是 LuCI 的源语言、没有可选项，LiBwrt 树默认中文；配置里必须明确取消中文，否则 `make defconfig` 会把中文语言包重新加回来。
 - NSS 固件版本是单选：12.5 和 12.2 只能选一个；12.5 不支持 NSS MESH。
 - q6_region 不要低于 54 MB（WiFi 会起不来）；RE-SS-01 用 64 MB，RE-CS-02 不走这条 DTS，不要动。
