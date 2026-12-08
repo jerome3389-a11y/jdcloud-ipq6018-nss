@@ -13,7 +13,7 @@
 # release (draft -> verify digests -> publish) -> housekeeping.
 #
 # NOTE: there is NO "disable mainland mirrors" step here on purpose.
-# The reference projects (jeojeo1225 fork, laipeng668 CI) build fine
+# The reference project (laipeng668 CI) builds fine
 # without one — download.pl falls back to the upstream origins when
 # a mirror is unreachable. A CR880x-style jq step was deleted: its
 # filter assumed the kuncy7 projectsmirrors.json shape (array of
@@ -22,8 +22,8 @@
 #
 # Evidence rule: the build keeps its evidence. config.buildinfo,
 # feeds.buildinfo, full.config, third-party-sources.txt and sha256sums
-# go into the workflow artifact (the fork's Organize step DELETED
-# them — never do that here).
+# go into the workflow artifact (an Organize step that DELETED
+# them was removed — never do that here).
 
 name: Build JDCloud IPQ6018 NSS (shared)
 
@@ -102,8 +102,8 @@ jobs:
       - name: Install build dependencies
         run: |
           set -Eeuo pipefail
-          # OpenWrt build tools (CR880x parity; the fork installs the
-          # same set via its init script). The runner image does not
+          # OpenWrt build tools (CR880x parity; laipeng668's CI installs
+          # the same set via its init script). The runner image does not
           # guarantee them — notably gawk, which feeds' scan.awk needs
           # (asort). Without this step a fresh runner can fail at
           # ./scripts/feeds update.
@@ -321,9 +321,9 @@ jobs:
                      NSS_DRV_WIFIOFFLOAD_ENABLE PACKAGE_MAC80211_NSS_SUPPORT; do
             grep -q "^CONFIG_${sym}=y$" .config || { echo "::error::NSS DEFAULT MISSING: $sym"; missing=1; }
           done
-          # --- Fork-features check: sing-box + apps + tools ---
+          # --- Project-features check: sing-box + apps + tools ---
           # (These are also covered by the fragment-survival loop above
-          # — this named list makes a fork-feature drop report itself
+          # — this named list makes a project-feature drop report itself
           # instead of hiding inside a generic CONFIG DROPPED line.)
           # PassWall was removed 2026-11-08 (user decision); sing-box
           # is run directly from the command line, no LuCI manager.

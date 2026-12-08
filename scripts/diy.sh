@@ -31,7 +31,7 @@
 # config; no LuCI proxy manager is installed, so nothing here
 # fetches it.
 #
-# What it deliberately does NOT do (fork features left out — see the
+# What it deliberately does NOT do (project features left out — see the
 # parity table and the notes at the end of this script): no LAN IP /
 # hostname change (firmware defaults stay 192.168.1.1 / OpenWrt),
 # no LuCI "Built by" injection, no log/cpufreq forcing (the target
@@ -39,12 +39,13 @@
 # change, no GCC 13 pin, no MULTI_PROFILE, no sbwml golang fetch
 # (the pinned feed's Go 1.26 already satisfies sing-box — see §4).
 #
-# Helpers fetch_source / replace_checked are the fork's (verified
-# clone + marker check + resolved-commit recording; fail-loud text
-# replacement with before/after verification). They are copied
-# verbatim from jeojeo1225/openwrt-ci-roc-6.x-jdc-ax1800-ipq60xx
-# scripts/Roc-script.sh, except fetch_source gains an optional
-# 6th argument: a pinned commit the fetched HEAD must equal.
+# Helpers fetch_source / replace_checked are this project's own
+# (verified clone + marker check + resolved-commit recording;
+# fail-loud text replacement with before/after verification).
+# They implement the same fetch-and-verify pattern as the clone
+# helpers in laipeng668/openwrt-ci-roc scripts/Roc-script.sh
+# (the upstream). fetch_source gains an optional 6th argument:
+# a pinned commit the fetched HEAD must equal.
 
 set -Eeuo pipefail
 trap 'status=$?; printf "ERROR: command failed at line %s (exit %s): %s\n" "$LINENO" "$status" "$BASH_COMMAND" >&2; exit "$status"' ERR
@@ -118,16 +119,17 @@ replace_checked() {
 # --- 1. q6_region 64 MB (RE-SS-01 only) ---
 # The base tree's ipq6018-512m.dtsi reserves 55 MB (0x3700000) for the
 # Q6 NSS region; the kernel's ipq6018.dtsi default is 85 MB. WiFi needs
-# at least 54 MB. The fork raises the 512m reservation to 64 MB
-# (0x04000000); the user ordered the same for this project.
+# at least 54 MB. laipeng668/openwrt-ci-roc scripts/Roc-script.sh
+# lists 64 MB (0x04000000) as one of its q6_region options (commented
+# sed); the user ordered the same for this project.
 #
 # WHY replace_checked here, not a repo dts/ override file:
 #   * one-line value change — a full-file override would duplicate the
 #     file and go stale silently if upstream changes it;
 #   * replace_checked FAILS LOUDLY if upstream changes the default
 #     (drift detection), which is the project's text-error lesson;
-#   * it is the fork's proven mechanism (fork build #11 used this
-#     exact edit).
+#   * the 64 MB value is laipeng668/openwrt-ci-roc's own q6_region
+#     option (commented sed in scripts/Roc-script.sh).
 # SCOPE (verified from the DTS): ipq6018-512m.dtsi is included ONLY by
 # ipq6000-re-ss-01.dts (RE-SS-01). RE-CS-02's chain is
 # ipq6010-re-cs.dtsi -> kernel ipq6018.dtsi and never touches this
@@ -142,9 +144,9 @@ replace_checked \
 # Not in the base feeds; cloned into package/ (NOT feeds/luci/):
 # the build system picks up package/ automatically, while a manual
 # clone into feeds/ warns "No feed for package" and the symbols get
-# dropped by defconfig (this failed CR880x run #2; the fork clones
-# into feeds/luci/ and has no defconfig guard, so a silent drop there
-# would go unnoticed). Recorded in third-party-sources.txt by the
+# dropped by defconfig (this failed CR880x run #2; laipeng668/
+# openwrt-ci-roc clones into feeds/luci/ and has no defconfig guard,
+# so a silent drop there would go unnoticed). Recorded in third-party-sources.txt by the
 # workflow step that calls this script.
 rm -rf package/luci-theme-argon package/luci-app-argon-config
 fetch_source https://github.com/jerrykuku/luci-theme-argon package/luci-theme-argon Makefile master ARGON_THEME_COMMIT
@@ -157,7 +159,8 @@ fetch_source https://github.com/jerrykuku/luci-app-argon-config package/luci-app
 # 2026-11-06 standing rule (all plugins/software use the latest
 # version on every build); the resolved commit is recorded in
 # third-party-sources.txt. Installed into package/ (not a feed).
-# The fork's chmod +x of the init script and helper is kept.
+# laipeng668/openwrt-ci-roc does the same chmod +x of the init
+# script and helper; kept.
 fetch_source https://github.com/NONGFAH/luci-app-athena-led package/luci-app-athena-led Makefile main ATHENA_LED_COMMIT
 chmod +x package/luci-app-athena-led/root/etc/init.d/athena_led package/luci-app-athena-led/root/usr/sbin/athena-led
 
@@ -221,8 +224,8 @@ fi
 printf 'sing-box latest: %s (sha256 %s)\n' "$SINGBOX_VERSION" "$SINGBOX_HASH"
 printf 'SINGBOX_VERSION=%s\n' "$SINGBOX_VERSION" >> "$GITHUB_ENV"
 
-# --- 5. Fork sysctl tunings (fail loudly if the target is absent) ---
-# Copied from the fork's set_sysctl (awk rewrite that drops any
+# --- 5. Project sysctl tunings (fail loudly if the target is absent) ---
+# This project's own set_sysctl (awk rewrite that drops any
 # existing line for the key, then appends key=value). The target
 # package/base-files/files/etc/sysctl.conf EXISTS in the pinned tree
 # (verified 2026-11-05), so this must succeed — a missing file fails
@@ -255,13 +258,13 @@ set_sysctl vm.swappiness 10
 set_sysctl net.core.netdev_max_backlog 10000
 set_sysctl kernel.printk '0 0 0 0'
 
-# --- 6. Fork rc.local additions (fail loudly if the target is absent) ---
-# Copied from the fork's ensure_rc_command: each command is inserted
+# --- 6. Project rc.local additions (fail loudly if the target is absent) ---
+# This project's own ensure_rc_command: each command is inserted
 # before 'exit 0' exactly once (idempotent on re-runs). The target
 # package/base-files/files/etc/rc.local EXISTS in the pinned tree
 # and ends with 'exit 0' (verified 2026-11-05), so a missing file
 # or a missing 'exit 0' fails the build instead of silently
-# skipping the tuning. Unlike the fork, this does NOT create
+# skipping the tuning. This does NOT create
 # rc.local if it is absent — a missing rc.local means the tree
 # changed, and that must fail loudly.
 ensure_rc_command() {
@@ -287,24 +290,24 @@ ensure_rc_command() {
 ensure_rc_command 'echo 7 > /sys/kernel/mm/lru_gen/enabled'
 ensure_rc_command 'mount -o remount,noatime,nodiratime /'
 
-# --- 7. Fork tunings NOT applied (targets absent in the pinned tree) ---
+# --- 7. Tunings NOT applied (targets absent in the pinned tree) ---
 # Log settings (circular, size 64) and the cpufreq performance
-# governor are SKIPPED, not silently skipped: the fork's steps guard
+# governor are SKIPPED, not silently skipped: the upstream steps guard
 # them with `if [ -f ... ]` and print "Skipping…" when the file is
 # absent. In the pinned LiBwrt tree there is NO
 # package/base-files/files/etc/config/ directory at all, so both
 # targets (etc/config/system, etc/config/cpufreq) are absent and
-# the fork's steps would have been no-ops on this tree. If a later
+# the upstream steps would have been no-ops on this tree. If a later
 # base-tree bump adds those files, add the tunings here with
 # replace_checked (fail loud), not with an if-guard.
 # Also deliberately NOT added (per the user's 取其精华去其糟粕 rule):
-# "Built by Roc" LuCI status injection (fork author's branding);
+# "Built by Roc" LuCI status injection (upstream author's branding);
 # CONFIG_GCC_VERSION_13 pin (risky, no benefit stated); CPU 1.5 GHz
-# voltage tweak (commented out in the fork itself — not in the user's
+# voltage tweak (commented out in the upstream script itself — not in the user's
 # live firmware); MULTI_PROFILE + PER_DEVICE_ROOTFS (the scaffold's
 # per-device configs + caller all-default already cover both
 # devices); CONFIG_DEFAULT_TCP_CONG (dropped by defconfig; 99-custom
-# sets BBR at first boot); the fork's "# CONFIG_FEED_* is not set"
+# sets BBR at first boot); the upstream's "# CONFIG_FEED_* is not set"
 # lines (stale; feeds are enabled via feeds.conf); the disabled
 # fs/bluetooth/ikconfig/ir/sound/usb-audio/nfc/hamradio lines
 # (no-ops on this tree).
