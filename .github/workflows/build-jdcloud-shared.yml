@@ -229,11 +229,11 @@ jobs:
         run: |
           set -Eeuo pipefail
           # Anchor: the 998-ath11k patch was verified against
-          # backports 6.18.55 only. If the base tree moves mac80211 to
+          # backports 6.18.67 only. If the base tree moves mac80211 to
           # another backports version, fail here instead of applying
           # a patch against the wrong source — never skip silently.
           BP_VER=$(grep '^PKG_VERSION:=' openwrt/package/kernel/mac80211/Makefile | cut -d'=' -f2 | tr -d ' ')
-          [ "$BP_VER" = "6.18.55" ] || { echo "::error::mac80211 backports version is $BP_VER, expected 6.18.55 — 998-ath11k patch not verified for it" >&2; exit 1; }
+          [ "$BP_VER" = "6.18.67" ] || { echo "::error::mac80211 backports version is $BP_VER, expected 6.18.67 — 998-ath11k patch not verified for it" >&2; exit 1; }
           echo "mac80211 backports version OK: $BP_VER"
           # The base tree applies patches/ath11k/ in lexical order at
           # Build/Prepare (PatchDir in the mac80211 Makefile), after
