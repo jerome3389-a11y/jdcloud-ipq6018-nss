@@ -73,7 +73,7 @@ IPQ6018，但 SoC 档位、射频、内存、闪存可能不同。动手之前�
 3. “Apply device config”那一步的 `case` 里加一行映射，例如：
    `re-cs-07) CONFIG_FILE="re-cs-07.config" ;;`
 
-## 第 4 步：上机冒烟测试（每块板子、每次首发都跑）
+## 第 4 步：真机冒烟测试（每块板子、每次首发都跑）
 
 先按 RE-SS-01 的首次安装方式走一遍（factory.bin 刷机，之后
 sysupgrade.bin），但**先按自己板子实测的分区布局来**，不要
@@ -102,6 +102,6 @@ nft list flowtables
 
 > 注意：上面 debugfs 路径（`/sys/kernel/debug/ecm/...`、
 > `/sys/kernel/debug/qca-nss-drv/...`）是 qca-nss-drv + ECM
-> 栈的标准路径，JDCloud 尚未上机验证过；首次上机时先确认
+> 栈的标准路径，JDCloud 尚未真机验证过；首次真机时先确认
 > 这些路径存在，再按上面核对。ipq60xx 走 qca-nss-dp，不走
 > ipq50xx 的 dwmac，不要套 CR880X 的 dwmac 检查项。

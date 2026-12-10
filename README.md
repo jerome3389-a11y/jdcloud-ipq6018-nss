@@ -2,7 +2,7 @@
 
 ZWRT 是 JDCloud AX1800（RE-SS-01 / RE-CS-02）的 OpenWrt 固件：Qualcomm NSS 硬件加速，GitHub Actions 自动构建 + 发布。
 
-> 状态：尚未发布第一个版本。RE-SS-01 是实测目标；RE-CS-02 只编译、不上机验证。
+> 状态：最新正式版 #11（6.12-12.5-11-1，2026-12-08 发布，RE-SS-01 构建通过）。#11 只构建验证，未真机验证；RE-CS-02 未真机验证。
 
 ## 基础版本
 
@@ -16,7 +16,7 @@ ZWRT 是 JDCloud AX1800（RE-SS-01 / RE-CS-02）的 OpenWrt 固件：Qualcomm NS
 
 | Feed | 分支 | 版本 |
 | --- | --- | --- |
-| nss_packages（laipeng668/nss-packages） | NSS-LibWrt | `6c11e733`（pinned，核心驱动 feed） |
+| nss_packages（laipeng668/nss-packages） | NSS-12.5-K6.x | `6c11e733`（pinned，核心驱动 feed） |
 | sqm_scripts_nss（qosmio/sqm-scripts-nss） | main | 每次构建取最新 |
 | packages（immortalwrt/packages） | openwrt-25.12 | 每次构建取最新 |
 | luci（immortalwrt/luci） | openwrt-25.12 | 每次构建取最新 |
@@ -73,12 +73,12 @@ NSS 栈来自基础树的 qualcommax 默认包：`qca-nss-dp`、`nss-ifb`、`qca
 
 > 这些是公开的出厂默认值，刷机后请立即修改 Root 密码和 WiFi 密码。
 
-## 支持的型号
+## 支持的板本
 
 | 固件（profile） | 支持的设备 | 芯片 | 状态 |
 | --- | --- | --- | --- |
-| `jdcloud_re-ss-01` | JDCloud RE-SS-01 | IPQ6018 + QCA8075；2.4G IPQ6018 内置；5G QCN6122（80 MHz 上限） | 未上机验证 |
-| `jdcloud_re-cs-02` | JDCloud RE-CS-02 | IPQ6018 + QCN9074（5G，160 MHz）；2.4G IPQ6018 内置 | 未上机验证 |
+| `jdcloud_re-ss-01` | JDCloud RE-SS-01 | IPQ6018 + QCA8075；2.4G IPQ6018 内置；5G QCN6122（80 MHz 上限） | 未真机验证 |
+| `jdcloud_re-cs-02` | JDCloud RE-CS-02 | IPQ6018 + QCN9074（5G，160 MHz）；2.4G IPQ6018 内置 | 未真机验证 |
 | — | 其他所有型号 | — | 不支持，刷错变砖 |
 
 RE-SS-01 和 RE-CS-02 是不同硬件，固件不可互刷。
@@ -93,7 +93,7 @@ RE-SS-01 和 RE-CS-02 是不同硬件，固件不可互刷。
 
 ## 编译
 
-手动触发（workflow_dispatch），无定时自动构建。
+手动触发（`workflow_dispatch`）或上游变动自动触发测试版：每周一 01:00 UTC 检查上游（底包与 NSS feed），有变动就自动在 `test` 分支构建测试版。
 
 | 输入 | 选项 | 默认 |
 | --- | --- | --- |
@@ -101,7 +101,10 @@ RE-SS-01 和 RE-CS-02 是不同硬件，固件不可互刷。
 | firmware | `12.5` / `12.2` | `12.5` |
 | base_ref | LiBwrt 25.12-nss commit | `4923bfe4`（pinned） |
 
-每次构建发布一个 draft → 校验 digest → publish 的 release，含 `factory.bin` + `sysupgrade.bin` 两个镜像；构建证据（config.buildinfo、feeds.buildinfo、full.config、third-party-sources.txt、sha256sums.txt）随 workflow artifact 保存 90 天。
+- 正式版与测试版两条线：`main` 分支出正式版，`test` 分支出测试版（prerelease）。测试版测过、确认没问题后合到 `main`，正式版由 `main` 重新构建，不拿测试版的包改 tag。
+- 每次构建发一个 Release（tag `内核-NSS-运行号-尝试号`，如 `6.12-12.5-12-1`，测试版加 `-beta` 后缀）：先发 draft，下载 draft 验远端摘要通过后再发布，坏版永不公开；一个 Release 里有 RE-SS-01 与 RE-CS-02 两个设备的固件（`factory.bin` + `sysupgrade.bin`），正文写明哪个文件对应哪个设备。
+- 每个 Release 正文里有 “Update” 一节，用普通人能懂的话说明本次改了什么（自动生成，不贴提交记录与 pin）。
+- 构建证据（config.buildinfo、feeds.buildinfo、full.config、third-party-sources.txt、sha256sums.txt）随 workflow artifact 保存。
 
 ## 注意事项
 
@@ -110,9 +113,10 @@ RE-SS-01 和 RE-CS-02 是不同硬件，固件不可互刷。
 - LuCI 语言：简体中文已安装，默认跟随浏览器（auto）。
 - NSS 固件版本是单选：12.5 和 12.2 只能选一个；12.5 不支持 NSS MESH。
 - q6_region 不要低于 54 MB（WiFi 会起不来）；RE-SS-01 用 64 MB，RE-CS-02 不走这条 DTS，不要动。
-- RE-CS-02 的无线配置（PCIe 路径、HE160）是从 DTS 推导的，未上机验证；Athena 上 WiFi 不起来时先删静态无线文件，让系统自动检测生成配置，再从 `/etc/board.json` 查真实路径。
+- RE-CS-02 的无线配置（PCIe 路径、HE160）是从 DTS 推导的，未真机验证；Athena 上 WiFi 不起来时先删静态无线文件，让系统自动检测生成配置，再从 `/etc/board.json` 查真实路径。
 - 不要把本项目的 `files/` 静态无线直接搬到别的 IPQ6018 设备上：IPQ6018 只有一个 wifi 节点（`wifi@c000000`），两频共用一条 path，靠 `option radio` 区分——和 IPQ50xx 的双节点结构不一样。
 
 ## 合规
 
-本项目基于 LiBwrt/LibWrt（GPLv2）及 OpenWrt/ImmortalWrt 相关组件构建；固件仅供个人学习与自用。
+- 本项目基于 LiBwrt/LibWrt（GPLv2）及 OpenWrt/ImmortalWrt 相关组件构建；固件仅供个人学习与自用。发布镜像时一并附带当次编译的 `config.buildinfo` 与 `feeds.buildinfo`（workflow 已收集），这是 GPL 源码提供义务的一部分
+- NSS 固件是专有二进制 blob，不是开源软件；caldata 来自设备自己的 ART 分区
