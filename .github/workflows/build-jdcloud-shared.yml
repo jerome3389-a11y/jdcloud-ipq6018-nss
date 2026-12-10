@@ -472,15 +472,30 @@ jobs:
           KERNEL=$(grep '^KERNEL_PATCHVER' openwrt/target/linux/qualcommax/Makefile | cut -d'=' -f2 | tr -d ' ')
           [ -n "$KERNEL" ] || { echo '::error::KERNEL_PATCHVER unreadable in qualcommax Makefile' >&2; exit 1; }
           TAG="${{ env.MODEL }}-${KERNEL}-${{ inputs.firmware }}-${{ github.run_number }}-${{ github.run_attempt }}"
+          # Two lines: main builds publish a stable release; builds from
+          # any other branch publish a beta prerelease (never --latest).
+          # A beta is never re-tagged into a stable: tested code merges
+          # to main, and main rebuilds the stable release.
+          if [ "${{ github.ref }}" = "refs/heads/main" ]; then
+            IS_BETA="false"
+          else
+            IS_BETA="true"
+            TAG="${TAG}-beta"
+          fi
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           echo "TAG=$TAG" >> "$GITHUB_ENV"
           echo "KERNEL=$KERNEL" >> "$GITHUB_ENV"
+          echo "IS_BETA=$IS_BETA" >> "$GITHUB_ENV"
           # Release name: model + hardware + NSS FW + kernel + build counter.
           if [ "${{ env.DEVICE }}" = "jdcloud_re-ss-01" ]; then
-            echo "NAME=JDCloud RE-SS-01 (Arthur) NSS FW ${{ inputs.firmware }} - Kernel ${KERNEL} (Build #${{ github.run_number }}, attempt ${{ github.run_attempt }})" >> "$GITHUB_ENV"
+            NAME="JDCloud RE-SS-01 (Arthur) NSS FW ${{ inputs.firmware }} - Kernel ${KERNEL} (Build #${{ github.run_number }}, attempt ${{ github.run_attempt }})"
           else
-            echo "NAME=JDCloud RE-CS-02 (Athena) NSS FW ${{ inputs.firmware }} - Kernel ${KERNEL} (Build #${{ github.run_number }}, attempt ${{ github.run_attempt }})" >> "$GITHUB_ENV"
+            NAME="JDCloud RE-CS-02 (Athena) NSS FW ${{ inputs.firmware }} - Kernel ${KERNEL} (Build #${{ github.run_number }}, attempt ${{ github.run_attempt }})"
           fi
+          if [ "$IS_BETA" = "true" ]; then
+            NAME="$NAME (Beta)"
+          fi
+          echo "NAME=$NAME" >> "$GITHUB_ENV"
 
       - name: Create draft release
         uses: ncipollo/release-action@339a81892b84b4eeb0f6e744e4574d79d0d9b8dd # v1
@@ -499,6 +514,7 @@ jobs:
             Defaults: WiFi unconfigured; root password `password` (change after flashing); LAN 192.168.1.1; hostname LibWrt. Proxy core installed, unconfigured — manage it in LuCI (homeproxy).
           artifacts: "artifact/${{ env.DEVICE }}-squashfs-factory.bin,artifact/${{ env.DEVICE }}-squashfs-sysupgrade.bin"
           draft: true
+          prerelease: ${{ env.IS_BETA == 'true' }}
           allowUpdates: false
 
       - name: Verify release digests
@@ -513,7 +529,13 @@ jobs:
       - name: Publish release
         run: |
           set -Eeuo pipefail
-          gh release edit "${{ env.TAG }}" --repo "${{ github.repository }}" --draft=false
+          # Main publishes a stable release (--latest); any other branch
+          # publishes a beta prerelease (never --latest).
+          if [ "${{ env.IS_BETA }}" = "true" ]; then
+            gh release edit "${{ env.TAG }}" --repo "${{ github.repository }}" --draft=false --prerelease
+          else
+            gh release edit "${{ env.TAG }}" --repo "${{ github.repository }}" --draft=false --latest
+          fi
         env:
           GH_TOKEN: ${{ github.token }}
 
