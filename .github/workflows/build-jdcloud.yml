@@ -72,3 +72,273 @@ jobs:
     permissions:
       contents: write
       actions: write
+
+  release:
+    name: Release (one per build)
+    needs: [build-re-ss-01, build-re-cs-02]
+    # Run when at least one device built; a single-device run
+    # (device = re-ss-01 or re-cs-02) still gets a release with just
+    # that device's file.
+    if: always() && (needs.build-re-ss-01.result == 'success' || needs.build-re-cs-02.result == 'success')
+    runs-on: ubuntu-24.04
+    # Serialize release creation: two runs must never publish at the
+    # same time (the changelog reads the latest release tag).
+    concurrency:
+      group: jdcloud-release
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      actions: read
+    env:
+      BRANCH: ${{ github.ref }}
+      FIRMWARE: ${{ inputs.firmware }}
+      BASE_REF: ${{ inputs.base_ref }}
+    steps:
+      - name: Checkout scaffold repo
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5
+        with:
+          persist-credentials: false
+          # Full history: the changelog step runs git log against the
+          # previous release tag, which needs the tag's commit (and
+          # all older commits) present in the clone.
+          fetch-depth: 0
+
+      - name: Download build artifacts
+        run: |
+          set -Eeuo pipefail
+          trap 'status=$?; printf "ERROR: command failed at line %s (exit %s): %s\n" "$LINENO" "$status" "$BASH_COMMAND" >&2; exit "$status"' ERR
+          mkdir -p all-artifacts release-files
+          # One artifact per device (jdcloud-<device>-nss-<firmware>);
+          # a device that did not build has no artifact — that is
+          # normal for a single-device run, not an error.
+          gh run download "${{ github.run_id }}" --name "jdcloud-re-ss-01-nss-$FIRMWARE" --dir all-artifacts/re-ss-01 2>/dev/null || echo "(RE-SS-01 artifact not found)"
+          gh run download "${{ github.run_id }}" --name "jdcloud-re-cs-02-nss-$FIRMWARE" --dir all-artifacts/re-cs-02 2>/dev/null || echo "(RE-CS-02 artifact not found)"
+          # Collect every firmware image, whatever sub-directory the
+          # download laid out (find, not a fixed path): factory.bin
+          # (first install) and sysupgrade.bin (upgrade from a
+          # running OpenWrt).
+          find all-artifacts -name '*factory.bin' -exec cp {} release-files/ \; 2>/dev/null || true
+          find all-artifacts -name '*sysupgrade.bin' -exec cp {} release-files/ \; 2>/dev/null || true
+          ls -l release-files/
+          [ -n "$(ls release-files/*factory.bin 2>/dev/null)" ] || { echo "::error::no factory.bin found in build artifacts" >&2; exit 1; }
+          [ -n "$(ls release-files/*sysupgrade.bin 2>/dev/null)" ] || { echo "::error::no sysupgrade.bin found in build artifacts" >&2; exit 1; }
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Resolve version and file list
+        run: |
+          set -Eeuo pipefail
+          trap 'status=$?; printf "ERROR: command failed at line %s (exit %s): %s\n" "$LINENO" "$status" "$BASH_COMMAND" >&2; exit "$status"' ERR
+          # The version is read back from the firmware file names
+          # (<HW>-<version>-factory.bin), which the build jobs
+          # wrote — the file name is the ground truth. All files in
+          # one build must share one version; anything else fails.
+          # The hardware label (RE-SS-01 / RE-CS-02) itself contains
+          # hyphens, so strip the known label instead of cutting at
+          # the first hyphen.
+          VERSION=""
+          for f in release-files/*factory.bin; do
+            b="$(basename "$f")"
+            case "$b" in
+              RE-SS-01-*) v="${b#RE-SS-01-}" ;;
+              RE-CS-02-*) v="${b#RE-CS-02-}" ;;
+              *) v="$b" ;;
+            esac
+            v="${v%-factory.bin}"
+            if [ -z "$VERSION" ]; then
+              VERSION="$v"
+            elif [ "$VERSION" != "$v" ]; then
+              echo "::error::firmware files disagree on version: $VERSION vs $v" >&2
+              exit 1
+            fi
+          done
+          [ -n "$VERSION" ] || { echo "::error::could not resolve version from file names" >&2; exit 1; }
+          # Every sysupgrade.bin must carry the same version.
+          for f in release-files/*sysupgrade.bin; do
+            b="$(basename "$f")"
+            case "$b" in
+              RE-SS-01-*) v="${b#RE-SS-01-}" ;;
+              RE-CS-02-*) v="${b#RE-CS-02-}" ;;
+              *) v="$b" ;;
+            esac
+            v="${v%-sysupgrade.bin}"
+            [ "$VERSION" = "$v" ] || { echo "::error::sysupgrade version mismatch: $VERSION vs $v" >&2; exit 1; }
+          done
+          echo "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+-[0-9.]+-[0-9]+-[0-9]+(-beta)?$' || { echo "::error::version does not look like kernel-NSS-run-attempt: $VERSION" >&2; exit 1; }
+          KERNEL="${VERSION%%-*}"
+          if [ "$BRANCH" = "refs/heads/main" ]; then
+            IS_BETA="false"
+            RELEASE_NAME="JDCloud NSS FW $FIRMWARE - Kernel $KERNEL (Build #${{ github.run_number }}, attempt ${{ github.run_attempt }})"
+            BETA_NOTE=""
+          else
+            IS_BETA="true"
+            RELEASE_NAME="JDCloud NSS FW $FIRMWARE - Kernel $KERNEL (Build #${{ github.run_number }}, attempt ${{ github.run_attempt }}) (Beta)"
+            BETA_NOTE="Beta (test build): this firmware has not been flash-verified on real hardware. It is published for testing; do not use it as your daily driver until it is confirmed."
+          fi
+          {
+            echo "VERSION=$VERSION"
+            echo "KERNEL=$KERNEL"
+            echo "IS_BETA=$IS_BETA"
+            echo "RELEASE_NAME=$RELEASE_NAME"
+            echo "BETA_NOTE=$BETA_NOTE"
+          } >> "$GITHUB_ENV"
+          # File list for the body: which model each file is for.
+          # Only devices actually built in this run are listed.
+          {
+            echo "FILE_LIST<<EOF"
+            for f in release-files/*.bin; do
+              [ -e "$f" ] || continue
+              b="$(basename "$f")"
+              case "$b" in
+                RE-SS-01-*factory.bin) echo "- RE-SS-01 (JDCloud RE-SS-01, Arthur) 首次安装: $b" ;;
+                RE-SS-01-*sysupgrade.bin) echo "- RE-SS-01 (JDCloud RE-SS-01, Arthur) 升级: $b" ;;
+                RE-CS-02-*factory.bin) echo "- RE-CS-02 (JDCloud RE-CS-02, Athena, 未测试) 首次安装: $b" ;;
+                RE-CS-02-*sysupgrade.bin) echo "- RE-CS-02 (JDCloud RE-CS-02, Athena, 未测试) 升级: $b" ;;
+                *) echo "- $b" ;;
+              esac
+            done
+            echo "EOF"
+          } >> "$GITHUB_ENV"
+          echo "=== VERSION: $VERSION (beta: $IS_BETA) ==="
+          ls -l release-files/
+
+      # Release changelog (Update): a plain-language summary of what
+      # changed FOR THE USER, not a dump of internal commit messages.
+      # Ordinary users do not need pin SHAs or workflow internals —
+      # only what is different for them. The commit subjects since the
+      # previous release are mapped to user-facing lines (deduped);
+      # anything with no user-visible effect is left out. The previous
+      # release is the most recent release tag that exists as a git tag
+      # in this repo (per-device tags from before the unified change
+      # count too). If none resolves, list the last 10 commits.
+      # The full commit history stays in git; the release body is for
+      # users, not a change log for developers.
+      - name: Generate release changelog
+        if: success()
+        run: |
+          set -Eeuo pipefail
+          trap 'status=$?; printf "ERROR: command failed at line %s (exit %s): %s\n" "$LINENO" "$status" "$BASH_COMMAND" >&2; exit "$status"' ERR
+          cd "$GITHUB_WORKSPACE"
+          PREV_TAG=""
+          for t in $(gh release list --limit 50 --json tagName --jq -r '.[].tagName' 2>/dev/null || true); do
+            if git rev-parse "$t" >/dev/null 2>&1; then PREV_TAG="$t"; break; fi
+          done
+          if [ -n "$PREV_TAG" ]; then
+            RAW="$(git log "$PREV_TAG"..HEAD --pretty=format:'%s' --no-merges)"
+          else
+            RAW="$(git log -10 --pretty=format:'%s' --no-merges)"
+          fi
+          SUMMARY=""
+          SEEN=""
+          add() {
+            case " $SEEN " in
+              *" $1 "*) return ;;
+            esac
+            SEEN="$SEEN $1"
+            SUMMARY="${SUMMARY}"$'\n'"- $2"
+          }
+          while IFS= read -r subject; do
+            case "$subject" in
+              *sysupgrade*) add sysupgrade "新增 sysupgrade 升级文件：运行中的系统可以直接升级，不用进 U-Boot 重刷" ;;
+              *pin*|*Pin*) add upstream "底层（系统 / 网络加速驱动）更新到最新" ;;
+              *LuCI*|*luci*|*中文*|*language*) add luci "管理界面 / 语言相关更新" ;;
+              *WiFi*|*wifi*|*wireless*|*ath11k*|*regdb*|*160*) add wifi "WiFi 相关修复 / 更新" ;;
+              *homeproxy*|*proxy*|*sing-box*) add proxy "代理相关更新" ;;
+              *README*|*doc*|*文档*) add doc "文档更新" ;;
+              *workflow*|*Workflow*|*Action*|*anchor*|*Anchor*) add build "构建流程调整（固件功能没有变化）" ;;
+              *) ;;
+            esac
+          done <<< "$RAW"
+          if [ -z "$SUMMARY" ]; then
+            SUMMARY=$'\n'"- 常规更新：底层更新到最新，功能没有变化"
+          fi
+          CHANGELOG="本次更新：$SUMMARY"
+          {
+            echo "RELEASE_CHANGELOG<<EOF"
+            echo "$CHANGELOG"
+            echo "EOF"
+          } >> "$GITHUB_ENV"
+          echo "=== PREV_TAG: ${PREV_TAG:-none} ==="
+          echo "$CHANGELOG"
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Create draft release
+        if: success()
+        uses: ncipollo/release-action@339a81892b84b4eeb0f6e744e4574d79d0d9b8dd  # v1
+        with:
+          tag: ${{ env.VERSION }}
+          name: ${{ env.RELEASE_NAME }}
+          artifacts: "release-files/*"
+          allowUpdates: false
+          draft: true
+          prerelease: ${{ env.IS_BETA == 'true' }}
+          body: |
+            JDCloud NSS firmware (kernel ${{ env.KERNEL }}, NSS firmware ${{ env.FIRMWARE }}).
+
+            ${{ env.BETA_NOTE }}
+            ## Firmware files
+            ${{ env.FILE_LIST }}
+
+            Flash the file for your device. Do not flash the other device's image — RE-SS-01 and RE-CS-02 are different hardware.
+
+            - Base tree: LiBwrt/LibWrt, branch 25.12-nss, commit ${{ env.BASE_REF }}
+
+            ## Update (changes in this build)
+            ${{ env.RELEASE_CHANGELOG }}
+
+            Flash: see the README's 刷机与首次开机 section. First install uses factory.bin; upgrade from a running OpenWrt uses sysupgrade.bin.
+
+            Default credentials (public defaults, change after flashing if you want):
+            - WiFi: unconfigured
+            - Root: password
+            - LAN: 192.168.1.1, hostname LibWrt
+            - Proxy core installed, unconfigured — manage it in LuCI (homeproxy).
+
+      # Draft digest verification (yingjiedev-style, two-phase): download
+      # the just-created draft's firmware and compare it against the
+      # checksum files in the build diagnostics (not release files). A
+      # mismatch fails the job. Only the next step publishes the
+      # release, so a bad release can never go public.
+      - name: Verify release digests
+        run: |
+          set -Eeuo pipefail
+          trap 'status=$?; printf "ERROR: command failed at line %s (exit %s): %s\n" "$LINENO" "$status" "$BASH_COMMAND" >&2; exit "$status"' ERR
+          attempt=1
+          until gh release download "$VERSION" --dir /tmp/release-verify --pattern '*' 2>/dev/null; do
+            if [ "$attempt" -ge 3 ]; then
+              echo "::error::RELEASE DOWNLOAD FAILED after 3 attempts"
+              exit 1
+            fi
+            echo "::warning::release download attempt $attempt failed, retrying..."
+            sleep "$((attempt * 5))"
+            attempt=$((attempt + 1))
+          done
+          cd /tmp/release-verify
+          # The draft contains only firmware; each device's checksum
+          # file lives in its diagnostics (not in the release), so
+          # check every downloaded firmware file against the combined
+          # checksum lines.
+          find "$GITHUB_WORKSPACE/all-artifacts" -name 'sha256sums.txt' -exec cat {} + > /tmp/combined-sha256sums.txt
+          [ -s /tmp/combined-sha256sums.txt ] || { echo "::error::no sha256sums.txt found in build artifacts" >&2; exit 1; }
+          sha256sum -c /tmp/combined-sha256sums.txt || { echo "::error::RELEASE DIGEST MISMATCH" >&2; exit 1; }
+          echo "=== RELEASE DIGESTS OK ==="
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      # Publish (fanha99/kuncy7 + yingjiedev-style, two-phase): the draft
+      # above passed digest verification; only now make it public.
+      # Main publishes a stable release (--latest); any other branch
+      # publishes a beta prerelease (never --latest).
+      - name: Publish release
+        run: |
+          set -Eeuo pipefail
+          trap 'status=$?; printf "ERROR: command failed at line %s (exit %s): %s\n" "$LINENO" "$status" "$BASH_COMMAND" >&2; exit "$status"' ERR
+          if [ "$BRANCH" = "refs/heads/main" ]; then
+            gh release edit "$VERSION" --draft=false --latest
+          else
+            gh release edit "$VERSION" --draft=false --prerelease
+          fi
+          echo "=== RELEASE PUBLISHED: $VERSION ==="
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
