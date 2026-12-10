@@ -180,7 +180,7 @@ jobs:
           restore-keys: |
             ipq60xx-${{ env.DEVICE }}-ccache-
 
-      - name: Restore staging_dir
+      - name: Restore staging cache
         uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
         with:
           path: openwrt/staging_dir
@@ -188,7 +188,7 @@ jobs:
           restore-keys: |
             ipq60xx-${{ env.DEVICE }}-staging-
 
-      - name: Restore dl
+      - name: Restore dl cache
         uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
         with:
           path: openwrt/dl
@@ -533,7 +533,7 @@ jobs:
           retain_days: 2
           keep_minimum_runs: 2
 
-      - name: Diagnose
+      - name: Diagnose failure
         if: failure()
         run: |
           set -Eeuo pipefail
