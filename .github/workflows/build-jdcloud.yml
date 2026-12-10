@@ -16,7 +16,7 @@
 # workflow, which uses it for the config file, the overlay directory
 # and the release tag.
 
-name: Build JDCloud IPQ6018 NSS
+name: Build ZWRT IPQ6018 NSS
 
 on:
   workflow_dispatch:
@@ -168,11 +168,11 @@ jobs:
           KERNEL="${VERSION%%-*}"
           if [ "$BRANCH" = "refs/heads/main" ]; then
             IS_BETA="false"
-            RELEASE_NAME="JDCloud NSS FW $FIRMWARE - Kernel $KERNEL (Build #${{ github.run_number }}, attempt ${{ github.run_attempt }})"
+            RELEASE_NAME="ZWRT IPQ6018 NSS FW $FIRMWARE - Kernel $KERNEL (Build #${{ github.run_number }}, attempt ${{ github.run_attempt }})"
             BETA_NOTE=""
           else
             IS_BETA="true"
-            RELEASE_NAME="JDCloud NSS FW $FIRMWARE - Kernel $KERNEL (Build #${{ github.run_number }}, attempt ${{ github.run_attempt }}) (Beta)"
+            RELEASE_NAME="ZWRT IPQ6018 NSS FW $FIRMWARE - Kernel $KERNEL (Build #${{ github.run_number }}, attempt ${{ github.run_attempt }}) (Beta)"
             BETA_NOTE="Beta (test build): this firmware has not been flash-verified on real hardware. It is published for testing; do not use it as your daily driver until it is confirmed."
           fi
           {
@@ -274,7 +274,7 @@ jobs:
           draft: true
           prerelease: ${{ env.IS_BETA == 'true' }}
           body: |
-            JDCloud NSS firmware (kernel ${{ env.KERNEL }}, NSS firmware ${{ env.FIRMWARE }}).
+            ZWRT NSS firmware (IPQ6018, kernel ${{ env.KERNEL }}, NSS firmware ${{ env.FIRMWARE }}).
 
             ${{ env.BETA_NOTE }}
             ## Firmware files

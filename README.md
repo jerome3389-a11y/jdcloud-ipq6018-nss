@@ -1,6 +1,6 @@
-# JDCloud IPQ6018 NSS
+# ZWRT IPQ6018 NSS
 
-JDCloud AX1800（RE-SS-01 / RE-CS-02）的 OpenWrt 自动编译项目：Qualcomm NSS 硬件加速，GitHub Actions 自动构建 + 发布。
+ZWRT 是 JDCloud AX1800（RE-SS-01 / RE-CS-02）的 OpenWrt 固件：Qualcomm NSS 硬件加速，GitHub Actions 自动构建 + 发布。
 
 > 状态：尚未发布第一个版本。RE-SS-01 是实测目标；RE-CS-02 只编译、不上机验证。
 

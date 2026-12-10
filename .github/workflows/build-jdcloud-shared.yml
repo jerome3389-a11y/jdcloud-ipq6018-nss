@@ -40,7 +40,7 @@
 # go into the workflow artifact (an Organize step that DELETED
 # them was removed — never do that here).
 
-name: Build JDCloud IPQ6018 NSS (shared)
+name: Build ZWRT IPQ6018 NSS (shared)
 
 on:
   workflow_call:
