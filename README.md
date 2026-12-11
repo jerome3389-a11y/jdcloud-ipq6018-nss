@@ -77,16 +77,18 @@ NSS 栈来自基础树的 qualcommax 默认包：`qca-nss-dp`、`nss-ifb`、`qca
 
 | 固件（profile） | 支持的设备 | 芯片 | 状态 |
 | --- | --- | --- | --- |
-| `jdcloud_re-ss-01` | JDCloud RE-SS-01 | IPQ6018 + QCA8075；2.4G IPQ6018 内置；5G QCN6122（80 MHz 上限） | 未真机验证 |
-| `jdcloud_re-cs-02` | JDCloud RE-CS-02 | IPQ6018 + QCN9074（5G，160 MHz）；2.4G IPQ6018 内置 | 未真机验证 |
+| `jdcloud_re-ss-01` | JDCloud RE-SS-01 | IPQ6000 + QCA8075；2.4G IPQ6000 内置；5G QCN6122（80 MHz 上限） | 未真机验证 |
+| `jdcloud_re-cs-02` | JDCloud RE-CS-02 | IPQ6010 + QCN9074（5G，160 MHz）；2.4G IPQ6010 内置 | 未真机验证 |
 | — | 其他所有型号 | — | 不支持，刷错变砖 |
 
 RE-SS-01 和 RE-CS-02 是不同硬件，固件不可互刷。
 
 ## 刷机与首次开机
 
+- **首次安装（先刷 U-Boot，再刷固件）**：原厂 web 刷不了第三方固件。拆机走高通 9008：进 9008 模式后用 QSaharaServer 传 SBL1（临时引导），再把 CDT、DEVCFG、QSEE、RPM 和对应板本的 U-Boot 写进 eMMC；然后进 U-Boot 网页（192.168.1.1，电脑设 192.168.1.2）刷 `factory.bin`。老固件（JDCOS r4308 及更早）可免拆开 telnet，把 U-Boot 写进 p13/p14 两个槽、清 p2/p3 后进 U-Boot 网页。RE-SS-01 和 RE-CS-02 的固件与 U-Boot 都不可互刷，刷错开不了机。
+- **分区**：原厂分区表给 rootfs 留的空间小；本固件不到 40 MB，不改分区表能刷，但装不了太多软件。要装得多，先在 U-Boot 网页刷 2G GPT 模板再刷 `factory.bin`（两个板本的 GPT 文件不同，别刷错）；刷 GPT 后原 plugin/log/swap/storage 分区消失，需进系统重建。
 - **升级（已有 OpenWrt/ImmortalWrt 在运行）**：用 `sysupgrade.bin`，LuCI（系统 → 备份/升级）或命令行 `sysupgrade` 刷入。升级保留配置可选（建议首次升级不保留，从干净状态开始）。
-- **首次安装**：用 `factory.bin`（FIT 镜像），走设备的原厂 web 升级或 U-Boot 恢复刷入。首次安装的具体步骤尚未实测确认。
+- **刷回官方系统**：U-Boot 网页也能刷回官方固件（按住 reset 上电进 U-Boot 网页，选官方固件）。
 - **恢复**：构建产物包含 `initramfs` 镜像（workflow artifact 里），可用于 TFTP 启动恢复（未实测）。
 - **首次开机**：双频 WiFi 默认开启，SSID/密码见上表；5G 启动可能较慢（自动信道扫描 + DFS 检测，最长约 10 分钟），属正常现象，不是故障。
 - **DNS**：默认 dnsmasq 缓存 1000 条，监听 lan 接口。
